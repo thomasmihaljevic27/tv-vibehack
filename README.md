@@ -88,9 +88,11 @@ A home screen that is yours again:
 - **Soft UI sounds** modelled on Sony's TV menus (synthesised, not sampled): an airy "boop" on
   every move, a short blip when you open an app, and a low bloom when you come back home. On by
   default.
-- **Optional background art**: public-domain landscape paintings behind the dock, changing every
-  ten minutes. Only works the museum tags as landscapes or seascapes, with nothing religious,
-  military, nude or figure-centred. Off by default, since it's the only feature that goes online.
+- **Optional background art**: public-domain landscape paintings from the Art Institute of Chicago
+  and the Cleveland Museum of Art (about 190 of them) behind the dock, changing every ten minutes,
+  with none shown twice until all have been. Only landscapes, seascapes and views, with nothing
+  religious, military, nude or figure-centred. Off by default, since it's the only feature that
+  goes online.
 - **A matching Clock screensaver**, optional, that drifts around the screen so nothing burns in.
 
 And a TV that stops working against you: no sponsored rows, no "Discover" nags, no analytics

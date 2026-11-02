@@ -28,27 +28,42 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Optional background art behind the top shelf: public-domain landscape paintings from the Art Institute of
- * Chicago's open API, cross-faded every 10 minutes with a barely visible drift, in the spirit of Google TV's ambient
- * mode. Off unless switched on (config.xml background_art, or Home Screen Options in the top menu); while off
- * the launcher never touches the network. Images are cached, so it keeps cycling what it has when offline.
+ * Optional background art behind the top shelf: public-domain landscape paintings from the open APIs of the Art
+ * Institute of Chicago and the Cleveland Museum of Art, cross-faded every 10 minutes with a barely visible drift,
+ * in the spirit of Google TV's ambient mode. Each painting is picked at random from those not yet shown this
+ * round (seen.txt), so none comes back until all of them have been up. Off unless switched on (config.xml
+ * background_art, or Home Screen Options in the top menu); while off the launcher never touches the network.
+ * Images are cached, so it keeps cycling what it has when offline.
  */
 final class ArtSlideshow {
 
-    // Public-domain paintings (artwork_type_id 1) matching "landscape"; parse() keeps pure scenery. Brackets are pre-encoded.
+    // Public-domain paintings (artwork_type_id 1) matching "landscape"; parseAic() keeps pure scenery. Brackets are pre-encoded.
     private static final String SEARCH = "https://api.artic.edu/api/v1/artworks/search?q=landscape"
             + "&query%5Bbool%5D%5Bmust%5D%5B%5D%5Bterm%5D%5Bis_public_domain%5D=true"
             + "&query%5Bbool%5D%5Bmust%5D%5B%5D%5Bterm%5D%5Bartwork_type_id%5D=1"
             + "&fields=id,title,artist_title,image_id,thumbnail,subject_titles,term_titles&limit=100&page=";
     private static final String IMAGE = "https://www.artic.edu/iiif/2/%s/full/1686,/0/default.jpg";
+    /** CC0 paintings with an image matching a word; the API pages with skip. parseCma() keeps the scenery. */
+    private static final String CMA_SEARCH = "https://openaccess-api.clevelandart.org/api/artworks/?type=Painting"
+            + "&cc0=1&has_image=1&fields=id,title,creators,images&limit=100&q=%s&skip=%d";
+    /**
+     * Cleveland has no genre tags, only a full-text search, so it is searched for several scenery words. In
+     * 2026 these found about 120 works that pass parseCma(), against about 70 at Chicago; broader words like
+     * "view" mostly add figure paintings.
+     */
+    private static final String[] CMA_WORDS = {"landscape", "seascape", "river", "coast", "harbor", "mountains",
+            "lake"};
+    /** Cleveland's print images are 3400 px wide; downloads wider than this are shrunk to save memory and storage. */
+    private static final int MAX_STORED_WIDTH = 2400;
     private static final String USER_AGENT = "tvhome-launcher (tv-vibehack)";
     private static final String PREF = "art_enabled";
     /** Time each painting stays up on the home screen, counted only while it's on screen. */
@@ -63,7 +78,7 @@ final class ArtSlideshow {
     private static final long LIST_MAX_AGE_MS = 24L * 60 * 60 * 1000;
     /**
      * Result pages fetched per day and merged. Pure-scenery works sort to the top of a "landscape" search:
-     * on pages 1-3 about 70 survive parse(), from page 6 on none do, so one random page of ten was often empty.
+     * on pages 1-3 about 70 survive parseAic(), from page 6 on none do, so one random page of ten was often empty.
      */
     private static final int PAGES = 3;
     private static final int CACHE_FILES = 30;
@@ -73,10 +88,12 @@ final class ArtSlideshow {
     private static final long DRIFT_STEP_MS = 1_000L;
 
     private static final class Art {
-        final String imageId, title, artist;
+        /** Names the cached files and the seen.txt entry: Chicago's image id, or "cma-" and Cleveland's id. */
+        final String key, url, title, artist;
 
-        Art(String imageId, String title, String artist) {
-            this.imageId = imageId;
+        Art(String key, String url, String title, String artist) {
+            this.key = key;
+            this.url = url;
             this.title = title;
             this.artist = artist;
         }
@@ -94,7 +111,13 @@ final class ArtSlideshow {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Random random = new Random();
-    private final List<Art> queue = new ArrayList<>();   // io thread only
+    /** A painting prefetch() already downloaded, shown next. io thread only. */
+    private final List<Art> queue = new ArrayList<>();
+    /** Every painting from both museums, and when it was read; io thread only. */
+    private List<Art> all;
+    private long allAt;
+    /** seen.txt is shared with the other slideshow (home screen and screensaver), on another io thread. */
+    private static final Object SEEN_LOCK = new Object();
     private ImageView front, back;
     private boolean running, loading, hasImage;
     /** Failed attempts since the last image was shown, for FIRST_RETRIES_MS. */
@@ -377,33 +400,107 @@ final class ArtSlideshow {
 
     // ---- io thread -------------------------------------------------------------------------------
 
+    /**
+     * The prefetched painting, else a random one not yet shown this round. A painting counts as shown once its
+     * image is downloaded (image()), so one that fails offline stays in the round. When every painting has been
+     * shown a new round begins.
+     */
     private Art nextArt() throws Exception {
-        if (queue.isEmpty()) {
-            List<Art> list = list();
-            Collections.shuffle(list, random);
-            queue.addAll(list);
+        if (!queue.isEmpty()) return queue.remove(queue.size() - 1);
+        List<Art> list = list();
+        if (list.isEmpty()) return null;
+        List<Art> unseen = new ArrayList<>();
+        synchronized (SEEN_LOCK) {
+            Set<String> seen = readSeen();
+            Set<String> keys = new HashSet<>();
+            for (Art a : list) {
+                keys.add(a.key);
+                if (!seen.contains(a.key)) unseen.add(a);
+            }
+            // Forget works that left the lists, so seen.txt doesn't grow forever.
+            if (seen.retainAll(keys)) writeSeen(seen);
+            if (unseen.isEmpty()) {
+                writeSeen(new HashSet<>());
+                unseen = list;
+            }
         }
-        return queue.isEmpty() ? null : queue.remove(queue.size() - 1);
+        return unseen.get(random.nextInt(unseen.size()));
     }
 
-    /** Today's list of paintings: refreshed once a day from a random results page, else the cached one. */
+    private Set<String> readSeen() {
+        Set<String> seen = new HashSet<>();
+        try {
+            for (String key : new String(read(new File(dir, "seen.txt")), StandardCharsets.UTF_8).split("\n")) {
+                if (!key.isEmpty()) seen.add(key);
+            }
+        } catch (Exception ignored) {
+            // none yet
+        }
+        return seen;
+    }
+
+    private void writeSeen(Set<String> seen) {
+        try {
+            write(new File(dir, "seen.txt"), String.join("\n", seen).getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // worst case a painting comes round again early
+        }
+    }
+
+    private void markSeen(Art art) {
+        synchronized (SEEN_LOCK) {
+            Set<String> seen = readSeen();
+            if (seen.add(art.key)) writeSeen(seen);
+        }
+    }
+
+    /** Every painting from both museums: each list refreshed once a day, else its cached copy. */
     private List<Art> list() throws Exception {
+        long now = System.currentTimeMillis();
+        if (all != null && now - allAt < LIST_MAX_AGE_MS) return all;
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         dropOldCache();
-        File cached = new File(dir, "list.json");
+        List<Art> out = new ArrayList<>();
+        Exception error = null;
+        try {
+            out.addAll(list("list.json", this::fetchAic, ArtSlideshow::parseAic));
+        } catch (Exception e) {
+            error = e;
+        }
+        try {
+            out.addAll(list("cma.json", this::fetchCma, ArtSlideshow::parseCma));
+        } catch (Exception e) {
+            error = e;
+        }
+        if (out.isEmpty() && error != null) throw error;
+        // Read again tomorrow, or on the next painting while a museum has no list yet (offline on first run).
+        if (error == null) {
+            all = out;
+            allAt = now;
+        }
+        return out;
+    }
+
+    private interface Fetch {
+        JSONArray works() throws Exception;
+    }
+
+    private interface Parse {
+        List<Art> works(String json) throws Exception;
+    }
+
+    /**
+     * One museum's paintings, kept in one cache file in the APIs' own {"data": [...]} shape so a change to the
+     * filters applies to the cached copy too. Fetched again once it is a day old; the old copy serves offline.
+     */
+    private List<Art> list(String name, Fetch fetch, Parse parse) throws Exception {
+        File cached = new File(dir, name);
         boolean fresh = cached.exists() && System.currentTimeMillis() - cached.lastModified() < LIST_MAX_AGE_MS;
         if (!fresh) {
             try {
-                // One cache file with every page's works, in the API's own {"data": [...]} shape.
-                JSONArray all = new JSONArray();
-                for (int page = 1; page <= PAGES; page++) {
-                    JSONArray data = new JSONObject(new String(get(SEARCH + page), StandardCharsets.UTF_8))
-                            .getJSONArray("data");
-                    for (int i = 0; i < data.length(); i++) all.put(data.get(i));
-                }
-                String merged = new JSONObject().put("data", all).toString();
-                List<Art> parsed = parse(merged);
+                String merged = new JSONObject().put("data", fetch.works()).toString();
+                List<Art> parsed = parse.works(merged);
                 if (!parsed.isEmpty()) {
                     write(cached, merged.getBytes(StandardCharsets.UTF_8));
                     return parsed;
@@ -412,7 +509,36 @@ final class ArtSlideshow {
                 if (!cached.exists()) throw e;
             }
         }
-        return cached.exists() ? parse(new String(read(cached), StandardCharsets.UTF_8)) : new ArrayList<>();
+        return cached.exists() ? parse.works(new String(read(cached), StandardCharsets.UTF_8)) : new ArrayList<>();
+    }
+
+    private JSONArray fetchAic() throws Exception {
+        JSONArray works = new JSONArray();
+        for (int page = 1; page <= PAGES; page++) {
+            JSONArray data = new JSONObject(new String(get(SEARCH + page), StandardCharsets.UTF_8))
+                    .getJSONArray("data");
+            for (int i = 0; i < data.length(); i++) works.put(data.get(i));
+        }
+        return works;
+    }
+
+    /** Every result for every word in CMA_WORDS, about 14 requests. A work found by two words is listed once. */
+    private JSONArray fetchCma() throws Exception {
+        JSONArray works = new JSONArray();
+        Set<Long> ids = new HashSet<>();
+        for (String word : CMA_WORDS) {
+            for (int skip = 0; ; skip += 100) {
+                JSONObject page = new JSONObject(new String(get(String.format(Locale.ROOT, CMA_SEARCH, word, skip)),
+                        StandardCharsets.UTF_8));
+                JSONArray data = page.getJSONArray("data");
+                for (int i = 0; i < data.length(); i++) {
+                    JSONObject o = data.getJSONObject(i);
+                    if (ids.add(o.optLong("id"))) works.put(o);
+                }
+                if (data.length() == 0 || skip + 100 >= page.getJSONObject("info").optInt("total")) break;
+            }
+        }
+        return works;
     }
 
     /**
@@ -443,11 +569,27 @@ final class ArtSlideshow {
             "soldier", "death", "dead", "crucifixion", "martyr", "massacre", "violence", "execution", "hunting",
             "religio", "biblical", "christ", "jesus", "virgin", "madonna", "saint", "angel", "mytholog", "god",
             "gods", "goddess", "portrait", "famil", "child", "infant", "baby", "babies", "cupid", "putto", "putti",
-            "women", "everyday", "capture", "siege", "attack", "wreck", "shipwreck", "burning"};
+            "women", "everyday", "capture", "siege", "attack", "wreck", "shipwreck", "burning", "buddha",
+            "bodhisattva", "krishna", "sutra", "nymph", "nymphs", "hunter", "hunt", "calligraph", "stigmata"};
+
+    /**
+     * Cleveland titles that aren't scenery: with no genre tags to go by, a search for "landscape" also finds
+     * flower and bird screens, animals, myths and court scenes that mention a landscape somewhere.
+     */
+    private static final String[] NOT_SCENERY = {"flower", "flowers", "bird", "birds", "sparrows", "gibbons",
+            "duck", "tigers", "tiger", "leopard", "peacocks", "phoenixes", "elephant", "horse", "mare", "diagram",
+            "genji", "dancing", "brothers", "still", "venus", "adonis", "mercury", "argus", "noah", "pan", "syrinx",
+            "kiss", "triumph", "court", "lady", "courtesan", "suitor", "princess", "king", "revolt", "screen",
+            "attributes", "tales", "elders", "parable", "sleeping", "writing", "drawing", "construction"};
 
     private static boolean avoided(String tag) {
-        for (String word : tag.split("[^a-z]+")) {
-            for (String w : AVOID) {
+        return hasWord(tag, AVOID);
+    }
+
+    /** Whole words, and words beginning with an entry of five letters or more. */
+    private static boolean hasWord(String text, String[] words) {
+        for (String word : text.split("[^a-z]+")) {
+            for (String w : words) {
                 if (word.equals(w) || (w.length() >= 5 && word.startsWith(w))) return true;
             }
         }
@@ -459,7 +601,7 @@ final class ArtSlideshow {
      * seascape or cityscape, like Google TV's ambient art, minus any work with a subject in AVOID. Only as
      * good as the museum's tags.
      */
-    private static List<Art> parse(String json) throws Exception {
+    private static List<Art> parseAic(String json) throws Exception {
         List<Art> out = new ArrayList<>();
         JSONArray data = new JSONObject(json).getJSONArray("data");
         for (int i = 0; i < data.length(); i++) {
@@ -482,24 +624,77 @@ final class ArtSlideshow {
             String title = o.optString("title", "");
             if (!scenery || avoid || avoided(title.toLowerCase(Locale.ROOT))) continue;
             String artist = o.optString("artist_title", "");
-            out.add(new Art(id, title, "null".equals(artist) ? "" : artist));
+            out.add(new Art(id, String.format(Locale.ROOT, IMAGE, id), title, "null".equals(artist) ? "" : artist));
         }
         return out;
     }
 
+    /**
+     * Keeps works that are wide but not scrolls (a handscroll cropped to 16:9 is a sliver of it), minus titles
+     * with a subject in AVOID or NOT_SCENERY. Only as good as the titles.
+     */
+    private static List<Art> parseCma(String json) throws Exception {
+        List<Art> out = new ArrayList<>();
+        JSONArray data = new JSONObject(json).getJSONArray("data");
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject o = data.getJSONObject(i);
+            JSONObject images = o.optJSONObject("images");
+            JSONObject print = images == null ? null : images.optJSONObject("print");
+            if (print == null || print.optString("url", "").isEmpty()) continue;
+            // The API gives sizes as strings.
+            double w = print.optDouble("width", 0), h = print.optDouble("height", 0);
+            if (h <= 0 || w / h < 1.3 || w / h > 2.2) continue;
+            String title = o.optString("title", "").trim();
+            String lower = title.toLowerCase(Locale.ROOT);
+            if (title.isEmpty() || avoided(lower) || hasWord(lower, NOT_SCENERY)) continue;
+            // "Claude Monet (French, 1840–1926)": the name only.
+            JSONArray creators = o.optJSONArray("creators");
+            String artist = creators == null || creators.length() == 0 ? ""
+                    : creators.optJSONObject(0).optString("description", "");
+            int paren = artist.indexOf(" (");
+            if (paren >= 0) artist = artist.substring(0, paren);
+            out.add(new Art("cma-" + o.optLong("id"), print.getString("url"), title, artist.trim()));
+        }
+        return out;
+    }
+
+    /** The painting's image, downloaded unless cached. Marks it seen: it is about to be shown. */
     private File image(Art art) throws Exception {
-        File jpg = new File(dir, art.imageId + ".jpg");
+        File jpg = new File(dir, art.key + ".jpg");
         if (!jpg.exists()) {
-            File tmp = new File(dir, art.imageId + ".part");
-            write(tmp, get(String.format(Locale.ROOT, IMAGE, art.imageId)));
+            File tmp = new File(dir, art.key + ".part");
+            write(tmp, get(art.url));
+            shrink(tmp);
             if (!tmp.renameTo(jpg)) throw new IllegalStateException("rename failed");
-            write(new File(dir, art.imageId + ".txt"),
-                    (art.title + "\n" + art.artist).getBytes(StandardCharsets.UTF_8));
+            write(new File(dir, art.key + ".txt"), (art.title + "\n" + art.artist).getBytes(StandardCharsets.UTF_8));
             trimCache();
         }
         //noinspection ResultOfMethodCallIgnored
         jpg.setLastModified(System.currentTimeMillis());
+        markSeen(art);
         return jpg;
+    }
+
+    /**
+     * Halves an image wider than MAX_STORED_WIDTH until it fits, in place: a 3400 px painting would take
+     * 27 MB of memory each time it is shown, and 2-3 MB of storage in the cache.
+     */
+    private static void shrink(File f) throws Exception {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(f.getPath(), o);
+        if (o.outWidth <= MAX_STORED_WIDTH) return;
+        int sample = 2;
+        while (o.outWidth / sample > MAX_STORED_WIDTH) sample *= 2;
+        o.inJustDecodeBounds = false;
+        o.inSampleSize = sample;
+        Bitmap bmp = BitmapFactory.decodeFile(f.getPath(), o);
+        if (bmp == null) throw new IllegalStateException("undecodable image");
+        try (OutputStream out = new FileOutputStream(f)) {
+            bmp.compress(Bitmap.CompressFormat.JPEG, 90, out);
+        } finally {
+            bmp.recycle();
+        }
     }
 
     private void trimCache() {
@@ -524,7 +719,7 @@ final class ArtSlideshow {
         String id = jpg.getName().replace(".jpg", "");
         try {
             String[] lines = new String(read(new File(dir, id + ".txt")), StandardCharsets.UTF_8).split("\n", 2);
-            return new Art(id, lines[0], lines.length > 1 ? lines[1] : "");
+            return new Art(id, null, lines[0], lines.length > 1 ? lines[1] : "");
         } catch (Exception e) {
             return null;
         }
