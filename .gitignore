@@ -1,6 +1,10 @@
 tools/venv/
 tools/adbkey/
 tools/__pycache__/
+# channel logos are the networks' trademarks: built locally by tools/tivimate_logos.py, never committed
+tools/logos-out/
+# a provider's EPG download, kept local: its URL carries the account login
+tools/epg-private/
 launcher/.gradle/
 launcher/build/
 launcher/app/build/
