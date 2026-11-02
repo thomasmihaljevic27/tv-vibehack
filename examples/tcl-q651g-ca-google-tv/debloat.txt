@@ -30,6 +30,9 @@
 # - With launcherx disabled, Home opens setupwraith's RecoveryActivity (a black screen, HOME priority 1)
 #   instead of a third-party launcher (priority 0); set-home-activity and the HOME role don't override
 #   it. That's why setupwraith is listed below. Run launcher/build-and-install after applying this list.
+# - Google Home finds and adds the TV through Chromecast built-in (com.google.android.apps.mediashell,
+#   cast ports 8008/8009), not the phone-app remote service. With it disabled the TV can't be added to
+#   Google Home and phone apps can't cast to it, so it is kept on below.
 # - The TV dropped off Wi-Fi/ADB for about a minute twice during the session (no reboot). Wait and retry.
 # - The remote's gear button sends KEYCODE_NOTIFICATION, which opens Google TV's dashboard panel inside
 #   launcherx; with launcherx disabled it does nothing. launcher/ catches it with an accessibility
@@ -69,12 +72,12 @@ android.autoinstalls.config.google.gtvpai
 com.google.android.feedback
 com.google.android.marvin.talkback
 com.google.android.apps.tv.dreamx      # ambient mode screensaver, see quirks above
-com.google.android.apps.mediashell     # Chromecast built-in, re-enable to cast from phone apps
 
 # Needed for a third-party launcher (see quirks above)
 com.google.android.tungsten.setupwraith  # setup wizard; its RecoveryActivity otherwise takes Home
 
 # Optional: uncomment what you don't use (kept on the reference TV)
+# com.google.android.apps.mediashell   # Chromecast built-in: Google Home and casting from phone apps
 # com.google.android.tv.remote.service # Google TV phone-app remote
 # com.google.android.katniss           # Google Assistant, search and the remote's mic button
 # com.tcl.airplay2                     # AirPlay, together with the next line
