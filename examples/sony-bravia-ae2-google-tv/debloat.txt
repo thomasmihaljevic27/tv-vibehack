@@ -1,0 +1,76 @@
+# Sony BRAVIA 4K AE2, North America (device BRAVIA_AE2, product BRAVIA_AE2_NA), a tunerless model
+# Android 14 (Google TV), firmware UKN4.250422.001 603100
+#
+# Apply:   TV_HOST=<tv ip> tools/disable.sh examples/sony-bravia-ae2-google-tv/debloat.txt
+# Undo:    TV_HOST=<tv ip> tools/restore.sh examples/sony-bravia-ae2-google-tv/debloat.txt com.google.android.apps.tv.launcherx
+# Windows: tools\restore.ps1 -TvHost <tv ip> examples\sony-bravia-ae2-google-tv\debloat.txt -Stock com.google.android.apps.tv.launcherx
+# Everything is DISABLED, not uninstalled. Comment out any line you want to keep.
+#
+# Stock launcher: com.google.android.apps.tv.launcherx (pass it to restore, the default is wrong here).
+# Already disabled at the factory: com.sony.dtv.calibrationmonitor, com.sony.dtv.ecodashboard,
+# com.sony.dtv.livingfit, com.google.android.youtube.tvmusic.
+#
+# Known quirks on this firmware:
+# - USB debugging alone doesn't open network ADB on port 5555. Turn on Wireless debugging, pair once
+#   with the code it shows (adb pair <ip>:<pairing port>), then `adb tcpip 5555` so tools/tv.py can connect.
+# - The launcher installs with launcher/build-and-install; pass STOCK_LAUNCHER=com.google.android.apps.tv.launcherx.
+# - TiviMate's file browser only lists files TiviMate wrote itself, and there is no system file picker.
+#   To restore a backup copied over ADB, make a backup in TiviMate first and copy the other file over it.
+#
+# Kept on purpose:
+# - Picture and sound: com.sony.dtv.acousticautocalibration, pictureaudio.autoadjustsettings, hrtfsettings
+#   (3D surround), mymovietheatresettings, panelsettings, audiosysteminfoprovider, optionspeakerui,
+#   sensingfusionservice and sensingcamera.* (ambient light/position sensing that tunes picture and sound),
+#   com.dolby.android.audio.service.
+# - Casting and home network: com.google.android.apps.mediashell (Chromecast built-in, Google Home finds
+#   the TV through it), com.sony.dtv.airplayapp (AirPlay), com.sonyericsson.dlna, com.sony.huey.dlna.module,
+#   com.sony.dtv.homenetwork, com.sony.dtv.osat.music.toast (Sony's music player for home-network media).
+# - Google Home and the BRAVIA app: com.sony.dtv.devicecontrolservice and com.sony.dtv.seeds.* (IoT control).
+# - Inputs, remote and system: com.sony.dtv.tvlin (default/last input), irblaster/irbservice,
+#   com.uei.quicksetsdk (controls other devices by IR/CEC), com.sony.dtv.webapi (BRAVIA IP control),
+#   every com.sony.dtv.b2b.* package (professional-display settings), com.mediatek.*, mediatek.factorymenu.ui.
+# - Firmware updates (com.sony.dtv.update*), the voice assistant (katniss, voicesearch, assistantadapter),
+#   USB media and photos (smartmediaapp, photoservice, galleryenabler), customer support self-diagnostics.
+
+# Telemetry, analytics and content recognition
+tv.samba.ssm                           # Samba TV ACR (watches what's on screen)
+tv.samba.ssm.ui
+com.sony.dtv.fingerprinterserver       # content fingerprinting for ACR
+com.sonyericsson.idd.agent             # Sony usage-data (IDD) agent
+com.qterics.da.product                 # device analytics
+com.sony.dtv.da.service                # device analytics
+com.sony.dtv.interactivetvutil         # action, app and voice log collectors. Re-enable if voice search breaks.
+com.sony.dtv.sonybugreportsys          # bug report uploader
+com.sony.dtv.crashlogcollector         # crash log uploader
+com.google.android.feedback
+
+# Sony and Google content, ads and promos
+com.sony.dtv.promos
+com.sony.dtv.sonyselect                # Sony Select promoted apps
+com.sony.dtv.sonytab                   # Sony content tab on the Google TV home
+com.sony.dtv.launcherxcustomizer       # Sony tweaks to Google TV home rows
+com.google.android.videos              # Google TV store and library
+com.google.android.play.games
+
+# Retail demo / store mode
+com.sony.dtv.multiscreendemo
+com.sony.dtv.demosupport
+com.sony.dtv.demosystemsupport
+
+# Preloaded help and accessibility extras
+com.sony.dtv.smarthelp
+com.sony.dtv.helpguidecontents         # on-TV help guide pages
+com.google.android.marvin.talkback
+com.google.android.apps.tv.dreamx      # ambient mode screensaver; switch to the launcher's Art screensaver
+
+# Needed for a third-party launcher (as on the TCL Google TVs)
+com.google.android.apps.tv.launcherx
+com.google.android.tungsten.setupwraith  # setup wizard; its RecoveryActivity otherwise takes Home
+
+# Optional: uncomment what you don't use (kept on the reference TV)
+# com.sonypicturescore                 # Sony Pictures Core streaming app
+# com.cbs.ca                           # Paramount+
+# ca.cbc.android.cbctv                 # CBC Gem
+# ca.bellmedia.cravetv                 # Crave
+# com.google.android.katniss           # Google Assistant, search and the remote's mic button
+# com.google.android.tv.remote.service # Google TV phone-app remote
