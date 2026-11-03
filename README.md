@@ -215,7 +215,7 @@ screen_off_timeout 300000` for five minutes. Neither is in the Fire TV build.
 
 Tested on a Fire TV Stick 4K Plus, Fire OS 8.1.7.4 (Android 11). The launcher has two product
 flavours: `tv` (everything above, built by `build-and-install`) and `fire` (`launcher/app/src/fire`).
-Fire OS needs the second one because it differs in four ways:
+Fire OS needs the second one because it differs in five ways:
 
 - **HOME can't be reassigned.** Fire OS ignores `set-home-activity`, Amazon's launcher
   (`com.amazon.tv.launcher`) must stay enabled, and the HOME key never reaches an accessibility key
@@ -236,6 +236,11 @@ Fire OS needs the second one because it differs in four ways:
   `HomeGuard`. So on Fire the Clock ships as a separate package, `com.gathin.tvhome.clock`
   ([`launcher/clock`](launcher/clock)): `install-fire.ps1 -ClockScreensaver` installs and selects it.
   The Art screensaver stays Android TV only.
+- **The remote's Live button opens TiviMate** (`live_button_app` in the fire `config.xml`) instead of
+  Amazon's live TV guide. Fire OS handles that key before any accessibility filter, so `HomeGuard`
+  covers the guide's window as it appears and opens the app. The button also makes Fire switch the TV
+  to its own input, by HDMI-CEC and by an IR code from the remote: if the TV jumps to the wrong input,
+  fix the stored one under Settings → Equipment Control → Manage Equipment → Fire TV.
 
 Everything else is the same launcher as on Android TV: five columns, the tile menu (Move, Hide,
 Uninstall), Home screen options, the optional background art with its glow behind the grid, and

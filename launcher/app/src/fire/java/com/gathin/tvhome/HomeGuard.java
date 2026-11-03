@@ -66,10 +66,15 @@ import android.view.accessibility.AccessibilityEvent;
  *
  * The Appstore is a tab of Amazon's home on Fire OS 8, opened through com.amazon.venezia, so Amazon's home
  * appearing right after the Appstore's window is left on screen. HOME pressed there changes nothing this
- * service can see, so while the store is open it filters the Back key alone: Back on the store brings our
+ * service can see, so while the store is open it takes the Back key: Back on the store brings our
  * home back. Any other app, or our home, ends that.
  *
  * Holding HOME still opens Fire OS's quick menu: that is another window, which this service leaves alone.
+ *
+ * The remote's Live button opens Amazon's live TV guide (com.amazon.tv.livetv), which also switches the TV
+ * to its tuner input. Fire OS handles that key on its input reader thread, before any accessibility key
+ * filter, so this service catches the guide's window instead, the way it catches Amazon's home: it covers
+ * it at once and opens config.xml's live_button_app. The input switch has already begun by then.
  */
 public final class HomeGuard extends AccessibilityService {
     private static final String TAG = "HomeGuard";
@@ -88,6 +93,10 @@ public final class HomeGuard extends AccessibilityService {
     private static final long REPEAT_MS = 1000;
     /** Once a frame is handed to the display, give it this long to reach the screen. */
     private static final long SETTLE_MS = 50;
+    /** Amazon's live TV guide, which the remote's Live button opens (through GuideWrapperActivity). */
+    private static final String LIVE_TV = "com.amazon.tv.livetv";
+    private static final String LIVE_GUIDE = "com.amazon.tv.livetv.guide.GuideActivity";
+    private static final String LIVE_GUIDE_WRAPPER = "com.amazon.tv.livetv.GuideWrapperActivity";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable uncover = this::uncover;
@@ -96,6 +105,10 @@ public final class HomeGuard extends AccessibilityService {
     private View cover;
     /** Event time (uptime) of the Amazon home window that last triggered a launch. */
     private long lastLaunch;
+    /** Event time of the live TV guide window that last opened the live-button app. */
+    private long lastLive = Long.MIN_VALUE / 2;
+    /** The cover is up for the live guide, not for Amazon's home: no HOME timing to log. */
+    private boolean coveredForLive;
     /** Uptime of our home's last resume; Amazon events from before it are stale. */
     private long homeResumedAt;
     /** Uptimes of this takeover's steps, for the log line: Amazon's window, launch, our resume. */
@@ -177,6 +190,13 @@ public final class HomeGuard extends AccessibilityService {
             // The Appstore's own pages keep the store open; anything else closes it.
             if (STORE.contentEquals(pkg)) storeSeenAt = at;
             else leaveStore();
+            if (LIVE_TV.contentEquals(pkg)) {
+                boolean guide = cls != null && (LIVE_GUIDE.contentEquals(cls) || LIVE_GUIDE_WRAPPER.contentEquals(cls));
+                if (guide && at - lastLive >= REPEAT_MS) {
+                    lastLive = at;
+                    openLiveApp();
+                }
+            }
             return;
         }
         // Amazon's settings screens and quick menu live in the same package and stay.
@@ -216,6 +236,26 @@ public final class HomeGuard extends AccessibilityService {
             });
         }
         return true;
+    }
+
+    /**
+     * Amazon's live TV guide came up (the Live button): cover it and open config.xml's live_button_app.
+     * If that app isn't installed, the guide stays.
+     */
+    private void openLiveApp() {
+        String pkg = getString(R.string.live_button_app);
+        if (pkg.isEmpty()) return;
+        Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+        if (i == null) i = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (i == null) {
+            Log.w(TAG, "Live button: " + pkg + " is not installed");
+            return;
+        }
+        // The app's own window uncovers the screen (onAccessibilityEvent), or COVER_MAX_MS does.
+        coveredForLive = true;
+        cover();
+        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+        Log.i(TAG, "Live button: opened " + pkg + " instead of Amazon's guide");
     }
 
     private void enterStore() {
@@ -258,6 +298,10 @@ public final class HomeGuard extends AccessibilityService {
         handler.removeCallbacks(uncover);
         if (cover == null || cover.getVisibility() != View.VISIBLE) return;
         cover.setVisibility(View.INVISIBLE);
+        if (coveredForLive) {
+            coveredForLive = false;
+            return;
+        }
         long now = SystemClock.uptimeMillis();
         Log.i(TAG, "HOME: Amazon's home covered " + (now - seenAt) + " ms; launched after " + (launchedAt - seenAt)
                 + " ms, ours resumed after " + (resumedAt > seenAt ? (resumedAt - seenAt) + " ms" : "-"));
