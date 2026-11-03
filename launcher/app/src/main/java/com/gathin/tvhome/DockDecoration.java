@@ -1,30 +1,38 @@
 package com.gathin.tvhome;
 
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-/** Draws the tvOS style lighter band behind the first (dock) row and adds a gap below it. */
+/**
+ * Draws the frosted band behind the first (dock) row and adds a gap below it. It is the top menu button's
+ * glass (pill_bg, unfocused): the same white gradient and outline, so the art shows through both alike.
+ */
 public class DockDecoration extends RecyclerView.ItemDecoration {
+
+    private static final int GLASS_TOP = 0x2EFFFFFF, GLASS_BOTTOM = 0x14FFFFFF, GLASS_EDGE = 0x38FFFFFF;
 
     private final int dockSize;
     private final float density;
     private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
+    /** The band's top and bottom when its gradient was made; it is remade only when the band moves. */
+    private float shaderTop = Float.NaN, shaderBottom = Float.NaN;
 
     DockDecoration(int dockSize, float density) {
         this.dockSize = dockSize;
         this.density = density;
-        band.setColor(0xFF141416);
         edge.setStyle(Paint.Style.STROKE);
         edge.setStrokeWidth(density);
-        edge.setColor(0x1FFFFFFF);
+        edge.setColor(GLASS_EDGE);
     }
 
     @Override
@@ -61,6 +69,12 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         float pad = 14 * density;
         rect.inset(-pad, -pad);
         float radius = 26 * density;
+        if (rect.top != shaderTop || rect.bottom != shaderBottom) {
+            band.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, GLASS_TOP, GLASS_BOTTOM,
+                    Shader.TileMode.CLAMP));
+            shaderTop = rect.top;
+            shaderBottom = rect.bottom;
+        }
         c.drawRoundRect(rect, radius, radius, band);
         c.drawRoundRect(rect, radius, radius, edge);
     }

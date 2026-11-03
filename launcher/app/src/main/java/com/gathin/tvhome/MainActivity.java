@@ -73,6 +73,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private String wifiLabel = "";
     private SpringAnimation springX, springY;
     private float glassTargetX, glassTargetY;
+    /** How far the glass leans into a blocked move, and how long each half of the nudge lasts. */
+    private static final float NUDGE_DP = 8f;
+    private static final long NUDGE_HOLD_MS = 90;
+    private boolean nudging;
     private boolean glassShown;
     /** Grid scroll still to come that the glass target already accounts for (see onTileFocused). */
     private int pendingScrollY;
@@ -456,6 +460,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         divider.setTranslationY(capsCentre - (divider.getTop() + divider.getHeight() / 2f));
     }
 
+    /**
+     * A move with nowhere to go: the glass leans a few pixels that way and springs back, without a sound.
+     * Held keys repeat; a nudge already under way isn't restarted, so holding reads as one gentle push.
+     */
+    private void nudgeGlass(int dirX, int dirY) {
+        if (!glassShown || nudging) return;
+        nudging = true;
+        float d = NUDGE_DP * density;
+        springX.animateToFinalPosition(glassTargetX + dirX * d);
+        springY.animateToFinalPosition(glassTargetY + dirY * d);
+        handler.postDelayed(() -> {
+            // Back to wherever the glass belongs now (it may have moved on since).
+            springX.animateToFinalPosition(glassTargetX);
+            springY.animateToFinalPosition(glassTargetY);
+            handler.postDelayed(() -> nudging = false, NUDGE_HOLD_MS);
+        }, NUDGE_HOLD_MS);
+    }
+
     private void hideGlass() {
         if (!glassShown) return;
         glassShown = false;
@@ -509,6 +531,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
             return onTileVerticalKey(position, code);
+        }
+        // The ends of a row stay put, with a nudge: Android's focus finder would otherwise jump to the top
+        // menu button (right of the dock's last tile) or to a tile on another row.
+        if (code == KeyEvent.KEYCODE_DPAD_RIGHT
+                && (position % COLUMNS == COLUMNS - 1 || position == adapter.getItemCount() - 1)) {
+            nudgeGlass(1, 0);
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_LEFT && position % COLUMNS == 0) {
+            nudgeGlass(-1, 0);
+            return true;
         }
         return false;
     }
@@ -676,7 +709,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             target = position - COLUMNS;
         } else {
             int lastRowStart = ((count - 1) / COLUMNS) * COLUMNS;
-            if (position >= lastRowStart) return true;     // already on the last row: stay put
+            if (position >= lastRowStart) {                // already on the last row: stay put
+                nudgeGlass(0, 1);
+                return true;
+            }
             target = Math.min(position + COLUMNS, count - 1);
         }
         focusTile(target);

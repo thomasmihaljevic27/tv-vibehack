@@ -66,7 +66,10 @@ final class ArtSlideshow {
     private static final int MAX_STORED_WIDTH = 2400;
     private static final String USER_AGENT = "tvhome-launcher (tv-vibehack)";
     private static final String PREF = "art_enabled";
-    /** Time each painting stays up on the home screen, counted only while it's on screen. */
+    /**
+     * Time each painting stays up on the home screen, counted while it's on screen. A painting that went up
+     * longer ago than this by the clock (hours in an app, a night in standby) is replaced when it's next shown.
+     */
     static final long SLIDE_MS = 10L * 60 * 1000;
     /** Retry delay when nothing could be loaded at all (first run offline). */
     private static final long RETRY_MS = 60_000L;
@@ -125,6 +128,8 @@ final class ArtSlideshow {
     /** Time left on the current painting; kept across stop()/start() so leaving the dock doesn't reset it. */
     private long remainingMs;
     private long dueAt;
+    /** SystemClock.elapsedRealtime() when the painting on display appeared; it counts standby too. */
+    private long shownAt;
     private float driftProgress;   // 0..1 over slideMs of on-screen time
     /** How long each painting stays up; shorter for the screensaver (ArtDream). */
     private final long slideMs;
@@ -218,8 +223,13 @@ final class ArtSlideshow {
         running = true;
         if (hasImage) {
             reveal();
-            schedule(remainingMs);
-            main.postDelayed(driftStep, DRIFT_STEP_MS);
+            // Back after a long time away: the old painting shows while the next one loads, then fades out.
+            if (SystemClock.elapsedRealtime() - shownAt >= slideMs) {
+                loadNext();
+            } else {
+                schedule(remainingMs);
+                main.postDelayed(driftStep, DRIFT_STEP_MS);
+            }
         } else {
             loadNext();
         }
@@ -392,6 +402,7 @@ final class ArtSlideshow {
 
         hasImage = true;
         remainingMs = slideMs;
+        shownAt = SystemClock.elapsedRealtime();
         if (running) {
             reveal();
             schedule(slideMs);
