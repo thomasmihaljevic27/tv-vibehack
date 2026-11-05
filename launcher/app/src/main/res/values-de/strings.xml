@@ -17,8 +17,8 @@
     <string name="cant_open">%1$s lässt sich nicht öffnen</string>
     <string name="date_format">EEEE, d. MMMM</string>
     <string name="dream_art_name">Kunst</string>
-    <string name="gear_service_name">Zahnrad-Taste der Fernbedienung</string>
-    <string name="gear_service_description">Öffnet das Menü des Startbildschirms oder die Einstellungen, wenn Sie die Zahnrad-Taste der Fernbedienung drücken. Liest nur diese Taste.</string>
+    <string name="gear_service_name">Zahnrad- und App-Tasten der Fernbedienung</string>
+    <string name="gear_service_description">Öffnet das Menü des Startbildschirms oder die Einstellungen, wenn Sie die Zahnrad-Taste der Fernbedienung drücken, und die App der App-Tasten (Netflix, YouTube und andere). Liest nur diese Tasten.</string>
     <string name="menu_move">Verschieben</string>
     <string name="menu_hide">Ausblenden</string>
     <string name="menu_hidden_apps">Ausgeblendete Apps (%1$d)</string>

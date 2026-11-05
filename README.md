@@ -290,6 +290,10 @@ Things that bit us or contributors, so they don't bite you.
   Google's dashboard, which lives in launcherx. The launcher's "Remote gear button" accessibility
   service takes over (menu on the home screen, Settings elsewhere); the install script turns it on.
   On TCL it also needs `cmd appops set com.gathin.tvhome APP_AUTO_START allow`, which the script runs.
+- **The remote's app buttons (Netflix, YouTube, Prime Video, Disney+) go dead** too, seen on Sony:
+  the TV's remote service hands every press to launcherx. The same accessibility service opens the
+  app instead, from `app_buttons` in `launcher/app/src/main/res/values/device.xml`. To add a remote,
+  press its buttons during `adb logcat` and copy the `keyCode=` and `scanCode=` the system logs.
 - **No on-screen keyboard** after switching launchers, seen on Xiaomi: the default input method
   pointed at a Baidu keyboard that isn't installed. Fix:
   `tools/tv.py 'ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME'`

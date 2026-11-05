@@ -17,4 +17,16 @@
 
     <!-- Apps without a TV banner whose icon is drawn as a full banner tile instead of the small icon tile. -->
     <string-array name="icon_banner_apps" />
+
+    <!-- The remote's app buttons, as "KEYCODE:package" or "KEYCODE@scancode:package" when buttons
+         share a key code (GearKeyService). The TV hands these to launcherx, so they go dead once it's
+         disabled. A button whose app isn't installed is left alone. Find a button's codes by pressing it
+         during `adb logcat`; the system UI logs "keyCode=... scanCode=...". -->
+    <string-array name="app_buttons" translatable="false">
+        <!-- Sony BRAVIA (Google TV) remote -->
+        <item>KEYCODE_VIDEO_APP_2@583:com.netflix.ninja</item>
+        <item>KEYCODE_VIDEO_APP_8@491:com.disney.disneyplus</item>
+        <item>KEYCODE_VIDEO_APP_8@490:com.amazon.amazonvideo.livingroom</item>
+        <item>KEYCODE_VIDEO_APP_1@485:com.google.android.youtube.tv</item>
+    </string-array>
 </resources>

@@ -18,8 +18,8 @@
     <string name="date_format">EEEE  d MMMM</string>
     <string name="dream_name">Clock</string>
     <string name="dream_art_name">Art</string>
-    <string name="gear_service_name">Remote gear button</string>
-    <string name="gear_service_description">Opens the home screen menu or Settings when you press the gear button on the remote. Reads only that button.</string>
+    <string name="gear_service_name">Remote gear and app buttons</string>
+    <string name="gear_service_description">Opens the home screen menu or Settings when you press the gear button on the remote, and the app on the remote\'s app buttons (Netflix, YouTube and others). Reads only those buttons.</string>
     <string name="menu_move">Move</string>
     <string name="menu_hide">Hide</string>
     <string name="menu_hidden_apps">Hidden apps (%1$d)</string>
