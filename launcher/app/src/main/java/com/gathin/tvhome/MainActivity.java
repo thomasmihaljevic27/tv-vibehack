@@ -543,6 +543,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             nudgeGlass(-1, 0);
             return true;
         }
+        // Move within the row ourselves, as up and down do. Left to Android's focus finder, the system also
+        // plays the TV's own navigation sound on top of ours (Sony), which sounds doubled.
+        if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            focusTile(position + (code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1));
+            return true;
+        }
         return false;
     }
 
