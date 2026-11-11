@@ -294,6 +294,10 @@ Things that bit us or contributors, so they don't bite you.
   the TV's remote service hands every press to launcherx. The same accessibility service opens the
   app instead, from `app_buttons` in `launcher/app/src/main/res/values/device.xml`. To add a remote,
   press its buttons during `adb logcat` and copy the `keyCode=` and `scanCode=` the system logs.
+- **The remote's TV button switches to HDMI 1 and says "turning on cable/satellite box"**, seen on
+  Sony: the system hands `KEYCODE_TV` to Sony's TV app, which wakes the box over HDMI-CEC and blinks
+  the TV's light while it waits. A remapper app that reacts afterwards can't stop that. The same
+  accessibility service swallows the key and opens TiviMate instead (`KEYCODE_TV` in `app_buttons`).
 - **No on-screen keyboard** after switching launchers, seen on Xiaomi: the default input method
   pointed at a Baidu keyboard that isn't installed. Fix:
   `tools/tv.py 'ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME'`

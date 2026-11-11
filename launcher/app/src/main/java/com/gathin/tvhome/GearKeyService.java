@@ -24,7 +24,8 @@ import java.util.Map;
  *
  * The app buttons (Netflix, YouTube, Prime Video, Disney+) are routed by the system to launcherx too, so
  * they also go dead with it. device.xml's app_buttons maps their key codes to packages; a press opens
- * that app. A button whose app isn't installed is passed on untouched.
+ * that app. A button whose app isn't installed is passed on untouched. The TV button is mapped the same
+ * way, to TiviMate: swallowing it here keeps Sony's TV app from switching inputs and waking the cable box.
  *
  * It reads nothing but these keys. Enabled over adb by build-and-install (secure setting
  * enabled_accessibility_services), or in Settings → Accessibility.

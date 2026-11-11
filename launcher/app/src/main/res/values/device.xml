@@ -28,5 +28,8 @@
         <item>KEYCODE_VIDEO_APP_8@491:com.disney.disneyplus</item>
         <item>KEYCODE_VIDEO_APP_8@490:com.amazon.amazonvideo.livingroom</item>
         <item>KEYCODE_VIDEO_APP_1@485:com.google.android.youtube.tv</item>
+        <!-- The TV button. Left to the system, Sony's TV app (com.sony.dtv.tvlin) takes it, switches
+             to an HDMI input and wakes the cable box over HDMI-CEC; swallowing it here stops all that. -->
+        <item>KEYCODE_TV:ar.tvplayer.tv</item>
     </string-array>
 </resources>
