@@ -1,0 +1,69 @@
+# TCL S4 series (S450G), 4K Google TV, sold in Canada (device BeyondTV4, product G03_4K_US_NF_DB)
+# Android 11 (Google TV), Realtek RTD2851M (rtd288o), 2 GB RAM, build AR24, software V8-R51MT08-LF1V053,
+# security patch 2023-03-05. An older platform than the G10 lists in examples/: several TCL services
+# are split into their own packages here (com.tcl.bi, com.tcl.versionUpdateApp, com.tcl.tv.tclchannel).
+#
+# Apply:   TV_HOST=<tv ip> tools/disable.sh examples/tcl-s450g-google-tv/debloat.txt
+# Undo:    TV_HOST=<tv ip> tools/restore.sh examples/tcl-s450g-google-tv/debloat.txt com.google.android.apps.tv.launcherx
+# Windows: tools\restore.ps1 -TvHost <tv ip> examples\tcl-s450g-google-tv\debloat.txt -Stock com.google.android.apps.tv.launcherx
+# Everything is DISABLED, not uninstalled. Comment out any line you want to keep.
+#
+# Stock launcher: com.google.android.apps.tv.launcherx (pass it to restore, the default is wrong here).
+# Live TV app: com.tcl.tv (keep it, it also owns HDMI/antenna playback). Keep com.tcl.tvinput,
+# com.tcl.dashboard, com.tcl.suspension, com.tcl.autopair, com.tcl.system.server, com.tcl.settings,
+# com.tcl.keyhelp and com.tcl.tcl_bt_rcu_service (remote and menu keys) too.
+# Also kept: com.tcl.initsetup, com.tcl.useragreement, com.tcl.providers.config, com.tcl.factory.view,
+# com.tcl.assistant (TCL's voice service behind the remote's mic button), com.tcl.guard (TCL's memory
+# manager; untested without it) and com.tcl.xian.StartandroidService (boot receivers).
+# Nothing ships disabled from the factory on this set.
+#
+# Known quirks: the same as examples/tcl-q651g-ca-google-tv (setupwraith takes Home once launcherx is
+# disabled, dreamx leaves screensaver_components dangling, the gear button needs the launcher's
+# accessibility service and APP_AUTO_START, empty screencap while Live TV/HDMI is on screen).
+# - Restoring a TiviMate backup copied over ADB: there is no system file picker (DocumentsUI is a stub),
+#   and TiviMate's own browser lists only files the media index says it owns. Copy the .tmb to
+#   /sdcard/Download, index it (am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://<path>),
+#   then hand it to TiviMate: content update --uri content://media/external/downloads/<_id>
+#   --bind owner_package_name:s:ar.tvplayer.tv (get _id from content query on that URI).
+#   It then shows under Settings > General > Restore data > Select local backup > Download.
+
+# TCL content, ads and promos
+com.tcl.tv.plus                        # TCL TV+ content app
+com.tcl.channelplus                    # TCL Live FAST channels
+com.tcl.tv.tclchannel                  # TCL Channel, ad-supported (AdMob, Firebase)
+com.tcl.waterfall.overseas             # TCL content browser behind TCL Channel and TV+
+com.tcl.partnercustomizer              # TCL tweaks to Google TV home rows
+com.tcl.messagebox                     # TCL push messages and promos
+com.tcl.usercenter                     # TCL account sign-in (QR/phone binding)
+
+# TCL telemetry and updates
+com.tcl.bi                             # TTVS BI analytics service
+com.tcl.versionUpdateApp               # TCL firmware updater, also a silent app installer.
+                                       # Re-enable it to update the firmware.
+
+# Retail demo / store mode
+com.tcl.esticker
+
+# Preloaded apps and services
+com.tcl.ocean.instructions             # e-manual
+com.tcl.ui_mediaCenter                 # re-enable to play media from USB drives
+com.tcl.gallery                        # TCL photo gallery and screensaver
+com.tcl.smartalexa                     # Alexa built-in
+android.autoinstalls.config.google.gtvpai
+com.google.android.feedback
+com.google.android.marvin.talkback
+com.google.android.apps.tv.dreamx      # ambient mode screensaver; use the launcher's Art or Clock instead
+com.google.android.youtube.tvmusic     # YouTube Music
+com.google.android.play.games          # Google Play Games
+com.google.android.videos              # Google TV movies and shows store
+
+# Needed for a third-party launcher
+com.google.android.tungsten.setupwraith  # setup wizard; its RecoveryActivity otherwise takes Home
+
+# Optional: uncomment what you don't use (kept on the reference TV)
+# com.google.android.apps.mediashell   # Chromecast built-in: Google Home and casting from phone apps
+# com.google.android.tv.remote.service # Google TV phone-app remote
+# com.google.android.katniss           # Google Assistant, search and the remote's mic button
+# com.netflix.ninja                    # Netflix
+# com.amazon.amazonvideo.livingroom    # Prime Video
+# com.google.android.youtube.tv
