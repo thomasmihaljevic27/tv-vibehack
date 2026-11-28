@@ -23,10 +23,16 @@
     <string name="live_tv_package" translatable="false">com.tcl.tv</string>
 
     <!-- Background art behind the dock: public-domain landscape paintings fetched from the open APIs of
-         the Art Institute of Chicago and the Cleveland Museum of Art. Off by default so the launcher
-         stays offline; it can also be switched on and off on the TV from Home screen options in the
-         top menu. -->
+         the Art Institute of Chicago, the Cleveland Museum of Art and the Smithsonian American Art
+         Museum. Off by default so the launcher stays offline; it can also be switched on and off on the
+         TV from Home screen options in the top menu. -->
     <bool name="background_art">false</bool>
+
+    <!-- Your own free api.data.gov key for the Smithsonian's paintings (sign up at
+         https://api.data.gov/signup/). Empty uses the shared DEMO_KEY, limited to 50 requests a day per
+         internet connection; the launcher makes about three a day, so it only runs out if something else
+         on your network uses the demo key too. -->
+    <string name="smithsonian_api_key" translatable="false"></string>
 
     <!-- Tiles per row in the grid; the dock always has this many slots. -->
     <integer name="columns">5</integer>

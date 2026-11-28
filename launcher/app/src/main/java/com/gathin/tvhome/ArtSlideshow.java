@@ -38,7 +38,8 @@ import java.util.concurrent.Executors;
 
 /**
  * Optional background art behind the top shelf: public-domain landscape paintings from the open APIs of the Art
- * Institute of Chicago and the Cleveland Museum of Art, cross-faded every 10 minutes with a barely visible drift,
+ * Institute of Chicago, the Cleveland Museum of Art and the Smithsonian American Art Museum, cross-faded every
+ * 10 minutes with a barely visible drift,
  * in the spirit of Google TV's ambient mode. Each painting is picked at random from those not yet shown this
  * round (seen.txt), so none comes back until all of them have been up. Off unless switched on (config.xml
  * background_art, or Home Screen Options in the top menu); while off the launcher never touches the network.
@@ -50,11 +51,38 @@ final class ArtSlideshow {
     private static final String SEARCH = "https://api.artic.edu/api/v1/artworks/search?q=landscape"
             + "&query%5Bbool%5D%5Bmust%5D%5B%5D%5Bterm%5D%5Bis_public_domain%5D=true"
             + "&query%5Bbool%5D%5Bmust%5D%5B%5D%5Bterm%5D%5Bartwork_type_id%5D=1"
-            + "&fields=id,title,artist_title,image_id,thumbnail,subject_titles,term_titles&limit=100&page=";
+            + "&fields=id,title,artist_title,image_id,thumbnail,subject_titles,term_titles,department_title"
+            + "&limit=100&page=";
     private static final String IMAGE = "https://www.artic.edu/iiif/2/%s/full/1686,/0/default.jpg";
     /** CC0 paintings with an image matching a word; the API pages with skip. parseCma() keeps the scenery. */
     private static final String CMA_SEARCH = "https://openaccess-api.clevelandart.org/api/artworks/?type=Painting"
-            + "&cc0=1&has_image=1&fields=id,title,creators,images&limit=100&q=%s&skip=%d";
+            + "&cc0=1&has_image=1&fields=id,title,creators,images,department&limit=100&q=%s&skip=%d";
+    /**
+     * Museum departments left out: in 2026 100 of Cleveland's 199 wide paintings found by CMA_WORDS were
+     * Chinese, Japanese, Korean or Indian scrolls and screens, too much ink-and-silk for the look wanted here.
+     * Matched against Chicago's department_title and Cleveland's department.
+     */
+    private static final Set<String> SKIP_DEPARTMENTS = new HashSet<>(Arrays.asList("Arts of Asia",
+            "Chinese Art", "Japanese Art", "Korean Art", "Indian and Southeast Asian Art"));
+    /**
+     * Smithsonian American Art Museum paintings matching "landscape", every one CC0; pages with start. The key
+     * is config.xml smithsonian_api_key (api.data.gov's shared DEMO_KEY unless set). Freer|Sackler, the
+     * Smithsonian's Asian art museum, is left out by asking for SAAM only.
+     */
+    private static final String SI_SEARCH = "https://api.si.edu/openaccess/api/v1.0/search"
+            + "?q=landscape+AND+unit_code%%3ASAAM+AND+online_media_type%%3AImages+AND+object_type%%3APaintings"
+            + "&rows=%d&start=%d&api_key=%s";
+    private static final int SI_ROWS = 500;
+    /** The Smithsonian's image server, scaled down to MAX_STORED_WIDTH on its side. */
+    private static final String SI_IMAGE = "https://ids.si.edu/ids/deliveryService?id=%s&max=2400";
+    /**
+     * Smithsonian topics of works that aren't pure scenery. Its "landscape" search finds about 1,270
+     * paintings, nearly all tagged "Landscapes" even with figures in front; these tags (and AVOID, applied
+     * to every topic) catch the figure, history and war scenes. In 2026 about 360 works passed parseSi().
+     */
+    private static final String[] SI_NOT_SCENERY = {"figure", "men", "women", "children", "portraits",
+            "allegory", "occupations", "recreation", "sport", "domestic", "ethnic", "indian", "history",
+            "westward", "interior"};
     /**
      * Cleveland has no genre tags, only a full-text search, so it is searched for several scenery words. In
      * 2026 these found about 120 works that pass parseCma(), against about 70 at Chicago; broader words like
@@ -91,7 +119,10 @@ final class ArtSlideshow {
     private static final long DRIFT_STEP_MS = 1_000L;
 
     private static final class Art {
-        /** Names the cached files and the seen.txt entry: Chicago's image id, or "cma-" and Cleveland's id. */
+        /**
+         * Names the cached files and the seen.txt entry: Chicago's image id, "cma-" and Cleveland's id, or
+         * "si-" and the Smithsonian's image id.
+         */
         final String key, url, title, artist;
 
         Art(String key, String url, String title, String artist) {
@@ -116,7 +147,7 @@ final class ArtSlideshow {
     private final Random random = new Random();
     /** A painting prefetch() already downloaded, shown next. io thread only. */
     private final List<Art> queue = new ArrayList<>();
-    /** Every painting from both museums, and when it was read; io thread only. */
+    /** Every painting from all the museums, and when it was read; io thread only. */
     private List<Art> all;
     private long allAt;
     /** seen.txt is shared with the other slideshow (home screen and screensaver), on another io thread. */
@@ -176,7 +207,7 @@ final class ArtSlideshow {
         this.back = b;
         this.caption = caption;
         this.prefs = ctx.getSharedPreferences("layout", Context.MODE_PRIVATE);
-        this.dir = new File(ctx.getCacheDir(), "art-v3");
+        this.dir = new File(ctx.getCacheDir(), "art-v4");
         // One cached texture for the paintings, scrim and title: the screen draws a single full-screen layer
         // per frame instead of four, and the fades only change that layer's alpha. It is re-rendered when a
         // painting changes or drifts (once a second), not on every focus move in front of it.
@@ -465,7 +496,7 @@ final class ArtSlideshow {
         }
     }
 
-    /** Every painting from both museums: each list refreshed once a day, else its cached copy. */
+    /** Every painting from all the museums: each list refreshed once a day, else its cached copy. */
     private List<Art> list() throws Exception {
         long now = System.currentTimeMillis();
         if (all != null && now - allAt < LIST_MAX_AGE_MS) return all;
@@ -481,6 +512,11 @@ final class ArtSlideshow {
         }
         try {
             out.addAll(list("cma.json", this::fetchCma, ArtSlideshow::parseCma));
+        } catch (Exception e) {
+            error = e;
+        }
+        try {
+            out.addAll(list("si.json", this::fetchSi, ArtSlideshow::parseSi));
         } catch (Exception e) {
             error = e;
         }
@@ -553,19 +589,59 @@ final class ArtSlideshow {
     }
 
     /**
-     * Earlier versions cached paintings that only had a landscape behind the figures (cache/art); they must
-     * not come back when offline.
+     * Every Smithsonian result, about three requests, cut down to the fields parseSi() reads: the full
+     * records are about 4.5 MB, the cut-down list a few hundred KB.
+     */
+    private JSONArray fetchSi() throws Exception {
+        String key = ctx.getString(R.string.smithsonian_api_key);
+        if (key.isEmpty()) key = "DEMO_KEY";
+        JSONArray works = new JSONArray();
+        for (int start = 0; ; start += SI_ROWS) {
+            JSONObject response = new JSONObject(new String(get(String.format(Locale.ROOT, SI_SEARCH, SI_ROWS,
+                    start, key)), StandardCharsets.UTF_8)).getJSONObject("response");
+            JSONArray rows = response.getJSONArray("rows");
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject content = rows.getJSONObject(i).optJSONObject("content");
+                if (content == null) continue;
+                JSONObject indexed = content.optJSONObject("indexedStructured");
+                JSONObject media = content.optJSONObject("descriptiveNonRepeating");
+                media = media == null ? null : media.optJSONObject("online_media");
+                JSONArray list = media == null ? null : media.optJSONArray("media");
+                JSONObject m = list == null || list.length() == 0 ? null : list.optJSONObject(0);
+                if (indexed == null || m == null) continue;
+                JSONObject usage = m.optJSONObject("usage");
+                JSONArray names = indexed.optJSONArray("name");
+                works.put(new JSONObject()
+                        .put("title", rows.getJSONObject(i).optString("title", ""))
+                        .put("artist", names == null ? "" : names.optString(0, ""))
+                        .put("topics", indexed.optJSONArray("topic") == null ? new JSONArray()
+                                : indexed.getJSONArray("topic"))
+                        .put("image", m.optString("idsId", ""))
+                        .put("width", m.optDouble("width", 0))
+                        .put("height", m.optDouble("height", 0))
+                        .put("access", usage == null ? "" : usage.optString("access", "")));
+            }
+            if (rows.length() == 0 || start + SI_ROWS >= response.optInt("rowCount")) break;
+        }
+        return works;
+    }
+
+    /**
+     * Earlier versions cached paintings that are now filtered out: figures with a landscape behind them
+     * (cache/art), and the Asian departments (cache/art-v3). They must not come back when offline.
      */
     private void dropOldCache() {
-        File old = new File(dir.getParentFile(), "art");
-        File[] files = old.listFiles();
-        if (files == null) return;
-        for (File f : files) {
+        for (String name : new String[]{"art", "art-v3"}) {
+            File old = new File(dir.getParentFile(), name);
+            File[] files = old.listFiles();
+            if (files == null) continue;
+            for (File f : files) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            }
             //noinspection ResultOfMethodCallIgnored
-            f.delete();
+            old.delete();
         }
-        //noinspection ResultOfMethodCallIgnored
-        old.delete();
     }
 
     /** Genre tags of pure scenery. A figure painting with scenery behind it is tagged "landscape" instead. */
@@ -622,6 +698,7 @@ final class ArtSlideshow {
             if (id.isEmpty() || "null".equals(id) || t == null) continue;
             double w = t.optDouble("width", 0), h = t.optDouble("height", 0);
             if (h <= 0 || w / h < 1.3) continue;
+            if (SKIP_DEPARTMENTS.contains(o.optString("department_title", ""))) continue;
             List<String> tags = new ArrayList<>();
             for (String field : new String[]{"subject_titles", "term_titles"}) {
                 JSONArray a = o.optJSONArray(field);
@@ -655,6 +732,7 @@ final class ArtSlideshow {
             // The API gives sizes as strings.
             double w = print.optDouble("width", 0), h = print.optDouble("height", 0);
             if (h <= 0 || w / h < 1.3 || w / h > 2.2) continue;
+            if (SKIP_DEPARTMENTS.contains(o.optString("department", ""))) continue;
             String title = o.optString("title", "").trim();
             String lower = title.toLowerCase(Locale.ROOT);
             if (title.isEmpty() || avoided(lower) || hasWord(lower, NOT_SCENERY)) continue;
@@ -665,6 +743,39 @@ final class ArtSlideshow {
             int paren = artist.indexOf(" (");
             if (paren >= 0) artist = artist.substring(0, paren);
             out.add(new Art("cma-" + o.optLong("id"), print.getString("url"), title, artist.trim()));
+        }
+        return out;
+    }
+
+    /**
+     * Keeps CC0 works that are wide but not panoramas, tagged as scenery, minus any with a topic in
+     * SI_NOT_SCENERY or a topic or title in AVOID. The Smithsonian files artists surname first ("Moran,
+     * Thomas"); they are turned round for the credit.
+     */
+    private static List<Art> parseSi(String json) throws Exception {
+        List<Art> out = new ArrayList<>();
+        JSONArray data = new JSONObject(json).getJSONArray("data");
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject o = data.getJSONObject(i);
+            String image = o.optString("image", "");
+            if (image.isEmpty() || !"CC0".equals(o.optString("access"))) continue;
+            double w = o.optDouble("width", 0), h = o.optDouble("height", 0);
+            if (h <= 0 || w / h < 1.3 || w / h > 2.2) continue;
+            JSONArray topics = o.optJSONArray("topics");
+            boolean scenery = false, avoid = false;
+            for (int k = 0; topics != null && k < topics.length(); k++) {
+                String t = topics.optString(k).toLowerCase(Locale.ROOT);
+                scenery |= hasWord(t, new String[]{"landscapes", "seascapes", "waterscapes", "cityscapes"});
+                avoid |= avoided(t) || hasWord(t, SI_NOT_SCENERY);
+            }
+            String title = o.optString("title", "").trim();
+            if (!scenery || avoid || title.isEmpty() || avoided(title.toLowerCase(Locale.ROOT))) continue;
+            String artist = o.optString("artist", "").trim();
+            int comma = artist.indexOf(", ");
+            if (comma > 0 && artist.indexOf(", ", comma + 2) < 0) {
+                artist = artist.substring(comma + 2) + " " + artist.substring(0, comma);
+            }
+            out.add(new Art("si-" + image, String.format(Locale.ROOT, SI_IMAGE, image), title, artist));
         }
         return out;
     }
