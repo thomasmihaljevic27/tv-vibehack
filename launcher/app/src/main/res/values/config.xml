@@ -29,9 +29,9 @@
     <bool name="background_art">false</bool>
 
     <!-- Your own free api.data.gov key for the Smithsonian's paintings (sign up at
-         https://api.data.gov/signup/). Empty uses the shared DEMO_KEY, limited to 50 requests a day per
-         internet connection; the launcher makes about three a day, so it only runs out if something else
-         on your network uses the demo key too. -->
+         https://api.data.gov/signup/). Empty uses the shared DEMO_KEY, which the Smithsonian limits to
+         10 requests an hour per internet connection (Nov 2026); each TV makes about three a day, but a
+         few TVs refreshing in the same hour can run it out, and the list then waits for a later try. -->
     <string name="smithsonian_api_key" translatable="false"></string>
 
     <!-- Tiles per row in the grid; the dock always has this many slots. -->
