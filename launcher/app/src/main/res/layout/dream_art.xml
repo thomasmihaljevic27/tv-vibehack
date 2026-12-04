@@ -78,13 +78,11 @@
             android:shadowRadius="16"
             android:shadowDy="2" />
 
-        <TextClock
+        <com.gathin.tvhome.DateText
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="3dp"
             android:layout_marginTop="2dp"
-            android:format12Hour="@string/date_format"
-            android:format24Hour="@string/date_format"
             android:textColor="#B3FFFFFF"
             android:textSize="14sp"
             android:fontFamily="@font/google_sans_flex"

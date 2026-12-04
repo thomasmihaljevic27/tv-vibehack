@@ -48,13 +48,11 @@
                 android:textAllCaps="true" />
         </LinearLayout>
 
-        <TextClock
+        <com.gathin.tvhome.DateText
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:layout_marginTop="4dp"
-            android:format12Hour="EEEE  d MMMM"
-            android:format24Hour="EEEE  d MMMM"
             android:textColor="#8CFFFFFF"
             android:textSize="18sp"
             android:fontFamily="@font/google_sans_flex"

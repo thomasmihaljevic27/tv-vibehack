@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -12,6 +13,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Only used by the optional background art (config.xml background_art), off by default. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional: lets Standby mode pause Google TV's energy saver while it runs (StandbyActivity); granted
+         over adb at install time. Declared so the grant is possible; the launcher works without it. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <application
         android:label="@string/app_name"
@@ -35,6 +40,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Standby mode, from the top menu: full-screen art that keeps the TV on until a key is pressed. -->
+        <activity
+            android:name=".StandbyActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode"
+            android:screenOrientation="landscape" />
 
         <!-- Keeps the remote's gear button working without the stock launcher (GearKeyService). -->
         <service

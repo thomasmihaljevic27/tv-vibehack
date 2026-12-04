@@ -79,8 +79,11 @@ A home screen that is yours again:
 - **One floating glass highlight** that springs from tile to tile instead of each tile drawing its
   own border. The focused tile lifts slightly and shows its name.
 - **One frosted button in the top corner** that drops down Inputs (HDMI ports, AV and Live TV),
-  Wi-Fi (showing the network you're on) and Settings.
-- **A large thin clock and the date**, with everything set in
+  Wi-Fi (showing the network you're on), Standby mode and Settings.
+- **Standby mode**: the background art full screen with a soft clock, a new painting every five
+  minutes, and the TV kept on until you press a button. On Google TV the install script also lets
+  it pause the energy saver ("turn off display after …") while it runs, and puts it back after.
+- **A large thin clock and the date** ("Friday, December 4th"), with everything set in
   [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex).
 - **Rearrange, hide and uninstall apps on the TV**: hold OK on a tile to move it (the others slide
   out of the way), hide it or uninstall it. Hidden apps come back from **Home screen options** in

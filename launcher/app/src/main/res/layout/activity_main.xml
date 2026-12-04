@@ -148,14 +148,12 @@
                         android:layout_marginBottom="8dp"
                         android:background="#33FFFFFF" />
 
-                    <TextClock
+                    <com.gathin.tvhome.DateText
                         android:id="@+id/date"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="bottom"
                         android:layout_marginBottom="9dp"
-                        android:format12Hour="@string/date_format"
-                        android:format24Hour="@string/date_format"
                         android:textColor="#A6FFFFFF"
                         android:textSize="14sp"
                         android:fontFamily="@font/google_sans_flex"
@@ -165,7 +163,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- One frosted round button; it drops down Inputs, Wi-Fi and Settings. -->
+            <!-- One frosted round button; it drops down Inputs, Wi-Fi, Home screen options, Standby mode and Settings. -->
             <ImageView
                 android:id="@+id/btnMenu"
                 android:layout_width="42dp"

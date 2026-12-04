@@ -260,6 +260,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onResume() {
         super.onResume();
         front = new WeakReference<>(this);
+        // Normally StandbyActivity puts the energy saver back itself; this covers a standby that was killed.
+        StandbyActivity.restoreDisplayTimeout(this);
         sound.quiet(800);   // focusTile() below puts focus back by itself; that's not a move
         if (returning) sound.home();   // back from an app or a screen, not the first start
         returning = false;
@@ -886,7 +888,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /**
      * The menu under the top-right button: Inputs (opens the inputs list; not on devices without inputs,
-     * res/values/device.xml), Wi-Fi with the network name, Home screen options, Settings.
+     * res/values/device.xml), Wi-Fi with the network name, Home screen options, Standby mode, Settings.
      */
     private void showTopMenu() {
         updateWifiLabel();
@@ -904,6 +906,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         network.setVisibility(View.VISIBLE);
         addInputRow(rows, popup, R.drawable.ic_options, getString(R.string.home_options), -1,
                 () -> btnMenu.post(this::showHomeOptions));
+        // Full-screen art that keeps the TV on (StandbyActivity). Not open(): that adds NEW_TASK, and standby
+        // belongs in the home task so Home on the remote clears it like any screen of the launcher.
+        addInputRow(rows, popup, R.drawable.ic_standby, getString(R.string.standby_mode), -1, () -> {
+            startActivity(new Intent(this, StandbyActivity.class));
+            sound.select();
+        });
         addInputRow(rows, popup, R.drawable.ic_settings, getString(R.string.settings), -1,
                 () -> open(settingsIntent()));
         showMenu(popup, rows, btnMenu);
