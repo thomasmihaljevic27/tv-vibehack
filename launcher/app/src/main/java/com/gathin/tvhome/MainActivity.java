@@ -225,10 +225,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
         btnMenu.setOnClickListener(v -> showTopMenu());
         // Up, Left and Right stay on the button: Android's focus finder would otherwise jump to a tile far
-        // below when there is nothing in that direction. Down goes to the grid.
-        btnMenu.setOnKeyListener((v, keyCode, event) -> event.getAction() == KeyEvent.ACTION_DOWN
-                && (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
-                || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT));
+        // below when there is nothing in that direction. Down goes to the end of the dock below it, moved
+        // by hand so the system's navigation sound doesn't double ours.
+        btnMenu.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                focusTile(COLUMNS - 1);
+                return true;
+            }
+            return keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                    || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+        });
 
         // Hide the glass when focus leaves the tiles; tick on every move between tiles and the top button.
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
@@ -713,7 +720,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int count = adapter.getItemCount();
         int target;
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-            if (position < COLUMNS) return false;          // dock row: let focus move to the top bar
+            if (position < COLUMNS) {                      // dock row: up to the top bar
+                btnMenu.requestFocus();
+                return true;
+            }
             target = position - COLUMNS;
         } else {
             int lastRowStart = ((count - 1) / COLUMNS) * COLUMNS;
@@ -987,6 +997,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // focus when a menu opens isn't a move: armMenuSound() turns the tick on after it.
         row.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus && Boolean.TRUE.equals(rows.getTag())) sound.move();
+        });
+        // Move between rows ourselves: left to Android's focus finder, the system's navigation sound plays
+        // on top of ours. Left and Right have nowhere to go.
+        row.setOnKeyListener((v, keyCode, event) -> {
+            boolean vertical = keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN;
+            if (!vertical) {
+                return keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+            }
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                int step = keyCode == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1;
+                for (int i = rows.indexOfChild(v) + step; i >= 0 && i < rows.getChildCount(); i += step) {
+                    if (rows.getChildAt(i).requestFocus()) break;   // separators refuse focus
+                }
+            }
+            return true;
         });
         rows.addView(row);
     }
